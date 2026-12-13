@@ -1,0 +1,128 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(parentId) {
+      return isSignedIn() && request.auth.uid == parentId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
+        (exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true)
+      );
+    }
+
+    // Publicly readable catalog collections (only published opportunities)
+    match /governmentScholarships/{docId} {
+      allow read: if resource.data.isPublished == true || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /privateScholarships/{docId} {
+      allow read: if resource.data.isPublished == true || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /governmentSchemes/{docId} {
+      allow read: if resource.data.isPublished == true || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /eligibilityCriteria/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /requiredDocuments/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /announcements/{docId} {
+      allow read: if resource.data.isActive == true || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /siteContent/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Parent profile: strictly owner or admin
+    match /parents/{parentId} {
+      allow read, update, delete: if isOwner(parentId);
+      allow create: if isOwner(parentId);
+    }
+
+    // Child profiles: strictly owning parent only (never public, never other parents)
+    match /childProfiles/{childId} {
+      allow read, delete: if isSignedIn() && resource.data.parentId == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.parentId == request.auth.uid;
+      allow update: if isSignedIn()
+        && resource.data.parentId == request.auth.uid
+        && request.resource.data.parentId == request.auth.uid;
+    }
+
+    // Saved opportunities: strictly owning parent
+    match /savedOpportunities/{savedId} {
+      allow read, delete: if isSignedIn() && resource.data.parentId == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.parentId == request.auth.uid;
+      allow update: if isSignedIn()
+        && resource.data.parentId == request.auth.uid
+        && request.resource.data.parentId == request.auth.uid;
+    }
+
+    // Applications & history: strictly owning parent
+    match /applications/{appId} {
+      allow read, delete: if isSignedIn() && resource.data.parentId == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.parentId == request.auth.uid;
+      allow update: if isSignedIn()
+        && resource.data.parentId == request.auth.uid
+        && request.resource.data.parentId == request.auth.uid;
+    }
+
+    match /applicationHistory/{histId} {
+      allow read: if isSignedIn() && resource.data.parentId == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.parentId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Document checklists: strictly owning parent
+    match /documentChecklists/{checklistId} {
+      allow read, delete: if isSignedIn() && resource.data.parentId == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.parentId == request.auth.uid;
+      allow update: if isSignedIn()
+        && resource.data.parentId == request.auth.uid
+        && request.resource.data.parentId == request.auth.uid;
+    }
+
+    // Notifications: parent-owned or broadcast (parentId == null)
+    match /notifications/{notifId} {
+      allow read: if isSignedIn() && (resource.data.parentId == request.auth.uid || resource.data.parentId == null);
+      allow update: if isSignedIn() && resource.data.parentId == request.auth.uid;
+      allow create, delete: if isAdmin();
+    }
+
+    // Admins & Audit Logs: admin only (audit logs are append-only)
+    match /admins/{adminId} {
+      allow read: if isAdmin() || isOwner(adminId);
+      allow write: if isAdmin();
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "little-steps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LITTLE STEPS — Big Dreams, Bright Futures. Full-stack scholarship & government educational schemes platform for Classes 1–7 in India.",
+  "scripts": {
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:frontend": "npm --prefix frontend run build",
+    "test:backend": "npm --prefix backend test",
+    "test:frontend": "npm --prefix frontend test",
+    "seed": "npm --prefix backend run seed"
+  }
+}
